@@ -71,6 +71,7 @@ export function RateLimitDialog({
     editing?.actionOnExceed ?? "REJECT_429",
   );
   const [priority, setPriority] = useState(String(editing?.priority ?? 1));
+  const [endpoint, setEndpoint] = useState(editing?.endpointPattern ?? "");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -84,12 +85,16 @@ export function RateLimitDialog({
     if (!Number.isInteger(prio))
       return setError("Độ ưu tiên phải là số nguyên");
 
+    const pattern = endpoint.trim() || REDEMPTION_ENDPOINT;
+    if (!pattern.startsWith("/"))
+      return setError("Đường dẫn phải bắt đầu bằng /");
+
     setError(null);
     setBusy(true);
     try {
       const body = {
         name: name.trim(),
-        endpointPattern: REDEMPTION_ENDPOINT,
+        endpointPattern: pattern,
         limitScope: scope,
         maxRequest: max,
         timeWindowSeconds: win,
@@ -121,8 +126,7 @@ export function RateLimitDialog({
               : "Tạo cấu hình rate limit"}
           </DialogTitle>
           <DialogDescription>
-            Giới hạn số lần đổi mã (/redemptions) theo khách hàng, thiết bị hoặc
-            IP.
+            Giới hạn số lần gọi API theo khách hàng, thiết bị hoặc IP.
           </DialogDescription>
         </DialogHeader>
 
@@ -135,6 +139,19 @@ export function RateLimitDialog({
               placeholder="Giới hạn đổi mã theo khách hàng"
               onChange={(e) => setName(e.target.value)}
             />
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="rl-endpoint">Đường dẫn áp dụng</Label>
+            <Input
+              id="rl-endpoint"
+              value={endpoint}
+              placeholder={REDEMPTION_ENDPOINT}
+              onChange={(e) => setEndpoint(e.target.value)}
+            />
+            <p className="text-xs text-muted-foreground">
+              Để trống sẽ dùng {REDEMPTION_ENDPOINT}.
+            </p>
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
