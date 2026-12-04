@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { BACKEND_URL } from "@/lib/config";
-import { ADMIN_ACCESS_COOKIE, ADMIN_REFRESH_COOKIE } from "@/lib/cookies";
+import { applyAdminCookies } from "@/lib/admin-session";
 
 // Khớp AuthResponse của BE. BE trả LocalDateTime (không có múi giờ) nên dùng giờ Việt Nam.
 interface BackendAuthTokens {
@@ -16,19 +16,6 @@ interface BackendEnvelope<T> {
   message?: string;
   data?: T;
   timestamp?: string;
-}
-
-const VN_OFFSET = "+07:00";
-
-// Số giây còn lại đến thời điểm hết hạn, dùng làm maxAge cho cookie
-function secondsUntil(value: string | undefined, fallback: number): number {
-  if (!value) return fallback;
-  const withZone = /[zZ]|[+-]\d{2}:?\d{2}$/.test(value)
-    ? value
-    : `${value}${VN_OFFSET}`;
-  const t = Date.parse(withZone);
-  if (Number.isNaN(t)) return fallback;
-  return Math.max(1, Math.floor((t - Date.now()) / 1000));
 }
 
 // Gọi backend từ server Next.js nên không cần CORS, và token không lộ ra trình duyệt
@@ -91,25 +78,7 @@ export async function POST(req: Request) {
     );
   }
 
-  const { accessToken, refreshToken, accessExpiresAt, refreshExpiresAt } =
-    payload.data;
   const response = NextResponse.json({ message: "Chào mừng quản trị viên" });
-  const secure = process.env.NODE_ENV === "production";
-
-  response.cookies.set(ADMIN_ACCESS_COOKIE, accessToken, {
-    httpOnly: true,
-    sameSite: "lax",
-    secure,
-    path: "/",
-    maxAge: secondsUntil(accessExpiresAt, 60 * 60 * 2),
-  });
-  response.cookies.set(ADMIN_REFRESH_COOKIE, refreshToken, {
-    httpOnly: true,
-    sameSite: "lax",
-    secure,
-    path: "/",
-    maxAge: secondsUntil(refreshExpiresAt, 60 * 60 * 24 * 7),
-  });
-
+  applyAdminCookies(response, payload.data);
   return response;
 }

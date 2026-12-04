@@ -12,18 +12,9 @@ export interface BackendTokens {
   refreshExpiresAt: string;
 }
 
-const VN_OFFSET = "+07:00";
-
-// Số giây còn lại đến thời điểm hết hạn, dùng làm maxAge cho cookie
-function secondsUntil(value: string | undefined, fallback: number): number {
-  if (!value) return fallback;
-  const withZone = /[zZ]|[+-]\d{2}:?\d{2}$/.test(value)
-    ? value
-    : `${value}${VN_OFFSET}`;
-  const t = Date.parse(withZone);
-  if (Number.isNaN(t)) return fallback;
-  return Math.max(1, Math.floor((t - Date.now()) / 1000));
-}
+// Cookie sống bằng refresh token. proxy.ts chỉ kiểm tra có cookie hay không,
+// nên access cookie hết trước sẽ đá người dùng về trang đăng nhập.
+const ADMIN_COOKIE_MAX_AGE = 60 * 60 * 24 * 7;
 
 export function applyAdminCookies(
   response: NextResponse,
@@ -35,14 +26,14 @@ export function applyAdminCookies(
     sameSite: "lax",
     secure,
     path: "/",
-    maxAge: secondsUntil(tokens.accessExpiresAt, 60 * 60 * 2),
+    maxAge: ADMIN_COOKIE_MAX_AGE,
   });
   response.cookies.set(ADMIN_REFRESH_COOKIE, tokens.refreshToken, {
     httpOnly: true,
     sameSite: "lax",
     secure,
     path: "/",
-    maxAge: secondsUntil(tokens.refreshExpiresAt, 60 * 60 * 24 * 7),
+    maxAge: ADMIN_COOKIE_MAX_AGE,
   });
 }
 
